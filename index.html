@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caja Pro v14.2 - Control de Cambio</title>
+    <style>
+        :root { 
+            --primary: #1e293b; --success: #10b981; --danger: #ef4444; 
+            --info: #3b82f6; --bg: #f8fafc; --accent: #8b5cf6; --border: #e2e8f0; --edit: #7c3aed;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: #334155; margin: 0; padding: 20px; }
+        .container { max-width: 1100px; margin: 0 auto; background: white; padding: 30px; border-radius: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+        .tabs { display: flex; gap: 10px; background: #f1f5f9; padding: 6px; border-radius: 16px; margin-bottom: 30px; }
+        .tab-btn { flex: 1; padding: 12px; border: none; border-radius: 12px; cursor: pointer; font-weight: 700; color: #64748b; background: none; transition: 0.3s; }
+        .tab-btn.active { background: white; color: var(--primary); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+
+        .dashboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }
+        .card { padding: 20px; border-radius: 20px; color: white; display: flex; flex-direction: column; justify-content: center; cursor: default; }
+        .card.clickable { cursor: copy; transition: transform 0.2s; }
+        .card.clickable:active { transform: scale(0.98); }
+        .card small { font-size: 0.75rem; font-weight: 600; opacity: 0.85; margin-bottom: 5px; text-transform: uppercase; }
+        .card .val { font-size: 1.7rem; font-weight: 800; letter-spacing: -1px; }
+
+        .grid-layout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 30px; }
+        .input-group { display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 0.75rem; font-weight: 700; color: #475569; }
+        input, select { padding: 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 1rem; color: var(--primary); outline: none; }
+        
+        #apertura { background: #f1f5f9; color: #94a3b8; font-weight: 700; }
+        #apertura.unlocked { background: #ecfdf5; color: var(--success); border-color: var(--success); cursor: text; }
+
+        .panels-container { display: grid; grid-template-columns: 1fr; gap: 25px; margin-bottom: 30px; }
+        .panel { padding: 20px; border-radius: 20px; border: 1px solid var(--border); background: #ffffff; }
+        
+        .btn { padding: 10px 15px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-main { background: var(--success); color: white; width: 100%; font-size: 1.1rem; padding: 18px; margin-top: 10px; }
+        
+        table { width: 100%; border-collapse: separate; border-spacing: 0 10px; }
+        th { padding: 15px; text-align: left; font-size: 0.75rem; font-weight: 800; color: #64748b; text-transform: uppercase; }
+        td { padding: 18px; background: white; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+        .edit-badge { background: var(--edit); color: white; padding: 4px 10px; border-radius: 8px; font-size: 0.7rem; display: none; }
+
+        @media (max-width: 850px) { .dashboard, .grid-layout { grid-template-columns: 1fr 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <h2>CAJA <span style="color:var(--info)">CUSTODIOS</span></h2>
+            <span id="modoEditBadge" class="edit-badge">MODO EDICIÓN</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <button class="btn" style="background:var(--success); color:white;" onclick="exportarExcelReal()">📊 Excel</button>
+            <button class="btn" style="background:var(--primary); color:white;" onclick="generarBackup()">💾 Copia</button>
+            <button class="btn" style="background:var(--accent); color:white;" onclick="document.getElementById('inputBackup').click()">📂 Subir</button>
+            <input type="file" id="inputBackup" style="display:none" onchange="restaurarBackup(this)">
+            <button class="btn" style="background:#fef2f2; color:var(--danger);" onclick="confirmarLimpieza()">Borrar APP</button>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button id="btn-arqueo" class="tab-btn active" onclick="openTab('tab-arqueo')">Formulario Arqueo</button>
+        <button id="btn-historial" class="tab-btn" onclick="openTab('tab-historial')">Historial</button>
+    </div>
+
+    <div id="tab-arqueo" class="tab-content active">
+        <div class="dashboard">
+            <div class="card" style="background:var(--accent)"><small>Bolsa (Saldo)</small><span class="val" id="resSaldoBolsa">0,00€</span></div>
+            <div class="card" style="background:var(--primary)"><small>Venta Real Hoy</small><span class="val" id="resVentaDia">0,00€</span></div>
+            <div class="card" id="cardDescuadre" style="background:#94a3b8"><small>Descuadre Z</small><span class="val" id="resDesc">0,00€</span></div>
+            <div class="card clickable" style="background:var(--info)" ondblclick="modificarCambioManual()">
+                <small>Cambio (2 Clic Edit)</small>
+                <span class="val" id="resCambio">0,00€</span>
+            </div>
+        </div>
+
+        <div class="grid-layout">
+            <div class="input-group"><label>Fecha Operación</label><input type="date" id="fecha"></div>
+            <div class="input-group"><label>Apertura 🔒 (2 Clic)</label><input type="number" id="apertura" ondblclick="desbloquearApertura()" oninput="calcular()" readonly></div>
+            <div class="input-group"><label>Efectivo Final Caja</label><input type="number" id="efectivo" oninput="calcular()" value="0"></div>
+            <div class="input-group"><label>Mandar a Bolsa (+)</label><input type="number" id="bolsaHoy" oninput="calcular()" value="0"></div>
+            
+            <div class="input-group"><label>Tarjeta TPV</label><input type="number" id="tarjeta" oninput="calcular()" value="0"></div>
+            <div class="input-group"><label>Aplazados</label><input type="number" id="aplazados" oninput="calcular()" value="0"></div>
+            <div class="input-group" style="grid-column: span 2;"><label>Venta Máquina (Z)</label><input type="number" id="z" oninput="calcular()" style="border-color:#fca5a5;" value="0"></div>
+        </div>
+
+        <div class="panels-container">
+            <div class="panel">
+                <span style="font-size: 0.75rem; font-weight: 800; color: #94a3b8; text-transform: uppercase;">Gastos y Movimientos de Cambio</span>
+                <div style="display:flex; gap:10px; margin-top:15px;">
+                    <select id="gTipo" style="width:160px;">
+                        <option value="pago">PAGO (Gasto)</option>
+                        <option value="cobro">COBRO (Ingreso)</option>
+                        <option value="entrada_cambio">ENTRADA CAMBIO (+)</option>
+                        <option value="salida_cambio">SALIDA CAMBIO (-)</option>
+                    </select>
+                    <input type="number" id="gImporte" placeholder="€" style="width:100px;">
+                    <input type="text" id="gConcepto" placeholder="Concepto..." style="flex:1;">
+                    <button class="btn" style="background:var(--primary); color:white" onclick="addGasto()">Añadir</button>
+                </div>
+                <div id="listaGastos" style="margin-top:15px; display:flex; flex-wrap:wrap; gap:5px;"></div>
+            </div>
+        </div>
+
+        <button id="btnGuardar" class="btn btn-main" onclick="finalizarDia()">FINALIZAR Y GUARDAR DÍA</button>
+        <button id="btnCancelarEdit" class="btn" style="display:none; width:100%; margin-top:10px; background:#f1f5f9; color:#64748b;" onclick="iniciarDia()">CANCELAR EDICIÓN</button>
+    </div>
+
+    <div id="tab-historial" class="tab-content" style="display:none;">
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr><th>Fecha (Edit: 2clic)</th><th>Tipo</th><th>Apertura</th><th>Caja</th><th>Bolsa</th><th>Venta/Imp</th><th>Cambio</th><th>Desc.</th></tr>
+                </thead>
+                <tbody id="listaHistorial"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const CLAVE_DB = 'arqueo_v14_custodios_db';
+    const CLAVE_BOLSA = 'arqueo_v14_custodios_bolsa';
+    const CLAVE_CAMBIO = 'arqueo_v14_custodios_cambio';
+
+    let db = JSON.parse(localStorage.getItem(CLAVE_DB)) || [];
+    let saldoBolsaHist = parseFloat(localStorage.getItem(CLAVE_BOLSA)) || 0;
+    let cambioTotal = parseFloat(localStorage.getItem(CLAVE_CAMBIO)) || 0;
+    let gastosHoy = [];
+    let editIndex = -1;
+
+    window.onload = () => { 
+        iniciarDia(); 
+        renderHistorial(); 
+    };
+
+    function desbloquearApertura() {
+        if (prompt("PIN Seguridad:") === "1234") {
+            const f = document.getElementById('apertura'); 
+            f.readOnly = false; 
+            f.classList.add('unlocked');
+        }
+    }
+
+    function modificarCambioManual() {
+        if (prompt("PIN para modificar Cambio manualmente:") === "1234") {
+            const nuevoVal = prompt("Introduce la cantidad total de CAMBIO actual:", cambioTotal);
+            if (nuevoVal !== null) {
+                cambioTotal = parseFloat(nuevoVal) || 0;
+                actualizarStorage();
+                calcular();
+            }
+        }
+    }
+
+    function iniciarDia() {
+        editIndex = -1;
+        document.getElementById('fecha').value = new Date().toISOString().split('T')[0];
+        const f = document.getElementById('apertura');
+        const ultimoArqueo = db.find(r => r.tipo === 'ARQUEO');
+        f.value = ultimoArqueo ? ultimoArqueo.cajaFinal.toFixed(2) : "0.00";
+        f.readOnly = true; f.classList.remove('unlocked');
+        ['efectivo','bolsaHoy','tarjeta','aplazados','z'].forEach(id => document.getElementById(id).value = 0);
+        gastosHoy = [];
+        document.getElementById('btnGuardar').innerText = "FINALIZAR Y GUARDAR DÍA";
+        document.getElementById('modoEditBadge').style.display = 'none';
+        document.getElementById('btnCancelarEdit').style.display = 'none';
+        actualizarListaGastos(); 
+        calcular();
+    }
+
+    function addGasto() {
+        const imp = parseFloat(document.getElementById('gImporte').value) || 0;
+        const con = document.getElementById('gConcepto').value || "Movimiento";
+        const tip = document.getElementById('gTipo').value;
+        if(imp <= 0) return;
+        gastosHoy.push({ tipo: tip, importe: imp, concepto: con });
+        document.getElementById('gImporte').value = ""; 
+        document.getElementById('gConcepto').value = "";
+        actualizarListaGastos(); 
+        calcular();
+    }
+
+    function actualizarListaGastos() {
+        const div = document.getElementById('listaGastos');
+        div.innerHTML = gastosHoy.map((g, i) => {
+            let color = "gray";
+            if(g.tipo === 'pago' || g.tipo === 'salida_cambio') color = "red";
+            if(g.tipo === 'cobro' || g.tipo === 'entrada_cambio') color = "green";
+            
+            return `
+                <div style="background:#f1f5f9; padding:6px 10px; border-radius:10px; border:1px solid #ddd; font-size:0.8rem;">
+                    <b style="color:${color}">${g.tipo.includes('salida') || g.tipo === 'pago' ? '-' : '+'}${g.importe}€</b> 
+                    <small>${g.tipo.replace('_',' ')}</small>: ${g.concepto}
+                    <span onclick="gastosHoy.splice(${i},1); actualizarListaGastos(); calcular();" style="margin-left:8px; cursor:pointer;">×</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function calcular() {
+        const v = (id) => parseFloat(document.getElementById(id).value) || 0;
+        
+        const netoGastosVenta = gastosHoy.reduce((acc, g) => {
+            if(g.tipo === 'pago') return acc + g.importe;
+            if(g.tipo === 'cobro') return acc - g.importe;
+            return acc;
+        }, 0);
+
+        const flujoCambioHoy = gastosHoy.reduce((acc, g) => {
+            if(g.tipo === 'entrada_cambio') return acc + g.importe;
+            if(g.tipo === 'salida_cambio') return acc - g.importe;
+            return acc;
+        }, 0);
+
+        const sBolsaVista = saldoBolsaHist + v('bolsaHoy');
+        const vReal = (v('efectivo') + v('bolsaHoy') + v('tarjeta') + v('aplazados')) - v('apertura');
+        const desc = (vReal + netoGastosVenta) - v('z');
+
+        document.getElementById('resSaldoBolsa').innerText = sBolsaVista.toFixed(2) + "€";
+        document.getElementById('resVentaDia').innerText = vReal.toFixed(2) + "€";
+        document.getElementById('resDesc').innerText = desc.toFixed(2) + "€";
+        document.getElementById('resCambio').innerText = (cambioTotal + flujoCambioHoy).toFixed(2) + "€";
+        
+        document.getElementById('cardDescuadre').style.background = (Math.abs(desc) < 0.01) ? "var(--success)" : (desc > 0 ? "#34d399" : "var(--danger)");
+    }
+
+    function finalizarDia() {
+        const v = (id) => parseFloat(document.getElementById(id).value) || 0;
+        const flujoCambioHoy = gastosHoy.reduce((acc, g) => {
+            if(g.tipo === 'entrada_cambio') return acc + g.importe;
+            if(g.tipo === 'salida_cambio') return acc - g.importe;
+            return acc;
+        }, 0);
+
+        const registro = {
+            fecha: document.getElementById('fecha').value, 
+            tipo: 'ARQUEO', 
+            apertura: v('apertura'), 
+            cajaFinal: v('efectivo'),
+            bolsaAdd: v('bolsaHoy'), 
+            tarjeta: v('tarjeta'), 
+            aplazados: v('aplazados'), 
+            zReal: v('z'),
+            gastosDetalle: JSON.parse(JSON.stringify(gastosHoy)), 
+            ventaTotal: parseFloat(document.getElementById('resVentaDia').innerText),
+            descuadre: parseFloat(document.getElementById('resDesc').innerText),
+            cambioResultante: cambioTotal + flujoCambioHoy,
+            conceptos: gastosHoy.map(g => `${g.concepto}(${g.importe})`).join(', ')
+        };
+
+        if (editIndex > -1) {
+            saldoBolsaHist = (saldoBolsaHist - db[editIndex].bolsaAdd) + v('bolsaHoy');
+            cambioTotal = registro.cambioResultante;
+            db[editIndex] = registro;
+        } else {
+            saldoBolsaHist += v('bolsaHoy');
+            cambioTotal += flujoCambioHoy;
+            registro.bolsaSaldo = saldoBolsaHist;
+            db.unshift(registro);
+        }
+
+        actualizarStorage(); 
+        renderHistorial(); 
+        iniciarDia(); 
+        openTab('tab-historial');
+    }
+
+    function actualizarStorage() {
+        localStorage.setItem(CLAVE_DB, JSON.stringify(db));
+        localStorage.setItem(CLAVE_BOLSA, saldoBolsaHist);
+        localStorage.setItem(CLAVE_CAMBIO, cambioTotal);
+    }
+
+    function renderHistorial() {
+        document.getElementById('listaHistorial').innerHTML = db.map((i, idx) => `
+            <tr>
+                <td ondblclick="editarRegistro(${idx})" style="cursor:help"><b>${i.fecha.split('-').reverse().join('/')}</b></td>
+                <td><small>${i.tipo}</small></td>
+                <td>${i.apertura.toFixed(2)}€</td>
+                <td>${i.cajaFinal.toFixed(2)}€</td>
+                <td style="color:var(--accent)">${(i.bolsaSaldo || 0).toFixed(2)}€</td>
+                <td><b>${i.ventaTotal.toFixed(2)}€</b><br><small>${i.conceptos || ''}</small></td>
+                <td style="color:var(--info); font-weight:700;">${(i.cambioResultante || 0).toFixed(2)}€</td>
+                <td>${i.descuadre.toFixed(2)}€</td>
+            </tr>
+        `).join('');
+    }
+
+    function editarRegistro(index) {
+        if (prompt("PIN para editar historial:") !== "1234") return;
+        editIndex = index;
+        const reg = db[index];
+        document.getElementById('fecha').value = reg.fecha;
+        document.getElementById('apertura').value = reg.apertura;
+        document.getElementById('efectivo').value = reg.cajaFinal;
+        document.getElementById('bolsaHoy').value = reg.bolsaAdd || 0;
+        document.getElementById('tarjeta').value = reg.tarjeta || 0;
+        document.getElementById('aplazados').value = reg.aplazados || 0;
+        document.getElementById('z').value = reg.zReal || 0;
+        gastosHoy = reg.gastosDetalle ? JSON.parse(JSON.stringify(reg.gastosDetalle)) : [];
+        document.getElementById('btnGuardar').innerText = "GUARDAR CAMBIOS (MODO EDICIÓN)";
+        document.getElementById('modoEditBadge').style.display = 'inline-block';
+        document.getElementById('btnCancelarEdit').style.display = 'block';
+        openTab('tab-arqueo');
+        actualizarListaGastos(); 
+        calcular();
+    }
+
+    function openTab(id) {
+        document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).style.display = 'block';
+        document.getElementById('btn-' + id.split('-')[1]).classList.add('active');
+    }
+
+    function generarBackup() {
+        const backupData = { 
+            db, 
+            saldoBolsaHist, 
+            cambioTotal, 
+            version: "v14.2",
+            fechaBackup: new Date().toISOString()
+        };
+        const blob = new Blob([JSON.stringify(backupData)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `Caja_Backup_${new Date().toISOString().split('T')[0]}.json`;
+        link.click();
+    }
+
+    function restaurarBackup(input) {
+        if (!input.files[0]) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            try {
+                const data = JSON.parse(e.target.result);
+                
+                // Restaurar BD
+                if (data.db) db = data.db;
+                else if (Array.isArray(data)) db = data;
+                
+                // Restaurar contadores globales
+                saldoBolsaHist = parseFloat(data.saldoBolsaHist) || 0;
+                cambioTotal = parseFloat(data.cambioTotal) || 0;
+
+                actualizarStorage();
+                iniciarDia();
+                renderHistorial();
+                alert("✅ Copia restaurada correctamente");
+            } catch (err) {
+                alert("❌ Error al leer el archivo de copia.");
+            }
+        };
+        reader.readAsText(input.files[0]);
+    }
+
+    function confirmarLimpieza() {
+        if(confirm("Se borrarán los datos de esta aplicación. ¿Confirmar?")) { 
+            localStorage.removeItem(CLAVE_DB);
+            localStorage.removeItem(CLAVE_BOLSA);
+            localStorage.removeItem(CLAVE_CAMBIO);
+            location.reload(); 
+        }
+    }
+
+    function exportarExcelReal() {
+        if (db.length === 0) {
+            alert("No hay datos en el historial para exportar.");
+            return;
+        }
+        let csvContent = "Fecha,Tipo,Apertura,Efectivo Caja,Bolsa (Add),Tarjeta,Aplazados,Venta Z,Venta Real,Cambio,Descuadre,Conceptos\n";
+        db.forEach(r => {
+            let fila = [
+                r.fecha, r.tipo, r.apertura.toFixed(2), r.cajaFinal.toFixed(2),
+                (r.bolsaAdd || 0).toFixed(2), (r.tarjeta || 0).toFixed(2),
+                (r.aplazados || 0).toFixed(2), (r.zReal || 0).toFixed(2),
+                r.ventaTotal.toFixed(2), (r.cambioResultante || 0).toFixed(2),
+                r.descuadre.toFixed(2), `"${(r.conceptos || "").replace(/"/g, '""')}"`
+            ];
+            csvContent += fila.join(",") + "\n";
+        });
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `Historial_Caja_Custodios_${new Date().toISOString().split('T')[0]}.csv`;
+        link.click();
+    }
+</script>
+</body>
+</html>
